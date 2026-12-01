@@ -2,6 +2,8 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24711636.svg)](https://doi.org/10.5281/zenodo.24711636)
 
+**Project page & proof:** [zuhalsicimkaradavut.com/projects/how-many-questions](https://zuhalsicimkaradavut.com/projects/how-many-questions/) · **Paired benchmark:** [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
+
 How many questions does an eval need before it can see that a new version of a model, a 4-bit copy
 for example, answers worse than the old one?
 
