@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this tool, please cite it as below."
+type: software
+title: "how-many-questions: exact sign-test power for paired model evaluations"
+abstract: >-
+  How many questions an eval needs to see that a new version of a model answers worse than the
+  old one, with the exact sign test on the questions the two versions answer differently. From
+  the counts of sql-under-compression (85 of 1,034 Spider questions answered differently, a loss
+  of 3.2 points), a run of 200 questions sees the loss with a chance of 26.9 %, and 668 questions
+  give 80 %. Standard library only.
+authors:
+  - family-names: Karadavut
+    given-names: Zuhal
+    orcid: "https://orcid.org/0009-0008-0228-3282"
+repository-code: "https://github.com/zuhalsicim/how-many-questions"
+url: "https://zuhalsicimkaradavut.com"
+license: MIT
+keywords:
+  - llm-evaluation
+  - statistics
+  - power-analysis
+  - sample-size
+  - sign-test
+  - mcnemar

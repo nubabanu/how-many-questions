@@ -146,3 +146,10 @@ Rejected: uv and a lockfile for four development tools.
 
 `tests/test_cli.py` runs every example in the README and compares the printed lines. A changed
 number cannot go unnoticed in the README.
+
+### CITATION.cff
+
+The citation record is a `CITATION.cff` at the top level: GitHub turns it into "Cite this
+repository", and Zenodo reads it when it archives a release and gives it a DOI, so the author,
+ORCID and summary are written once. It names no version or date; the release tag carries those.
+Rejected: a `.zenodo.json` next to it, which would hold the same record twice.

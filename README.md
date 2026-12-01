@@ -134,3 +134,4 @@ The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 - `howmany/power.py`: the sign test, its power, the sample size and the smallest loss a run sees
 - `howmany/__main__.py`: the command line (`--differ` and `--loss`, or `--from` with a run's counts)
 - `tests/`: the checks above
+- `CITATION.cff`: how to cite the tool ("Cite this repository" on GitHub; Zenodo reads it for a DOI)
