@@ -136,11 +136,11 @@ fraction syntax such as `--differ 85/1034`, which would need its own parser.
 
 ### Development tools pinned, no lockfile
 
-`requirements-dev.txt` pins ruff, mypy, vulture and pytest to the versions my other repositories
-use, and CI runs exactly these. With no dependency at run time there is nothing for a lockfile or
-pip-audit to protect for a user. Coverage is not measured; the tests are chosen by what they prove
+`requirements-dev.txt` pins ruff, mypy, vulture, import-linter and pytest to the versions my other repositories
+use, and CI runs exactly these (plus `dependency-review-action` on pull requests and weekly grouped Dependabot updates). With no dependency at run time there is nothing for a lockfile or
+pip-audit to protect for a user (`howmany/py.typed` marks the package for downstream type checkers, and `import-linter` keeps `howmany.power` free of CLI imports). Coverage is not measured; the tests are chosen by what they prove
 (every outcome summed, every count scanned, every published number), not by lines reached.
-Rejected: uv and a lockfile for four development tools.
+Rejected: uv and a lockfile for five development tools.
 
 ### The README examples are tests
 

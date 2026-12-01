@@ -26,3 +26,15 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RET", "ARG", "ERA", "PL",
 [tool.mypy]
 strict = true
 files = ["howmany", "tests"]
+
+[tool.importlinter]
+root_packages = ["howmany"]
+
+[[tool.importlinter.contracts]]
+name = "CLI depends on exact sign-test power module, never the reverse"
+type = "layers"
+containers = ["howmany"]
+layers = [
+    "__main__",
+    "power",
+]
