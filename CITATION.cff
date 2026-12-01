@@ -15,6 +15,7 @@ authors:
 repository-code: "https://github.com/zuhalsicim/how-many-questions"
 url: "https://zuhalsicimkaradavut.com"
 license: MIT
+doi: "10.5281/zenodo.24711636"
 keywords:
   - llm-evaluation
   - statistics
