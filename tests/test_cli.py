@@ -43,6 +43,13 @@ def test_the_smallest_loss_is_rounded_up_so_the_printed_loss_reaches_the_chance(
     assert "800 questions: 3.0 points" in capsys.readouterr().out
 
 
+def test_counts_give_the_same_plan_as_the_unrounded_shares(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--from", "59", "26", "1034"]) == 0
+    assert capsys.readouterr().out.startswith("Questions needed: 668\n")
+    assert main(["--differ", str(100 * 85 / 1034), "--loss", str(100 * 33 / 1034)]) == 0
+    assert capsys.readouterr().out.startswith("Questions needed: 668\n")
+
+
 def test_a_run_too_small_for_any_loss_says_so(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--differ", "2", "--questions", "20"]) == 0
     assert "no loss is seen" in capsys.readouterr().out
@@ -60,6 +67,13 @@ def test_a_run_too_small_for_any_loss_says_so(capsys: pytest.CaptureFixture[str]
         (["--differ", "8.2", "--questions", "100001"], "--questions must be between 1 and 100,000"),
         (["--differ", "8.2", "--loss", "3", "--level", "0"], "--level must be above 0 and below 1"),
         (["--differ", "8.2", "--loss", "3", "--power", "1"], "--power must be above 0 and below 1"),
+        (["--loss", "3"], "one of the arguments --differ --from is required"),
+        (["--differ", "8.2", "--from", "59", "26", "1034"], "not allowed with argument --differ"),
+        (["--from", "59", "26", "1034", "--loss", "3"], "give --from or --loss, not both"),
+        (["--from", "59", "-1", "1034"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
+        (["--from", "59", "26", "80"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
+        (["--from", "26", "59", "1034"], "--from needs more lost than gained questions"),
+        (["--from", "26", "26", "1034"], "--from needs more lost than gained questions"),
     ],
 )
 def test_impossible_plans_end_with_a_usage_error(

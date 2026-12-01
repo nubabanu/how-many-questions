@@ -1,5 +1,6 @@
 """Command line: how many questions a comparison needs, or how small a loss a run can show.
 
+python -m howmany --from 59 26 1034 --questions 200
 python -m howmany --differ 8.2 --loss 3.2 --questions 200
 python -m howmany --differ 8.2 --questions 1034
 """
@@ -23,12 +24,20 @@ def _parser() -> argparse.ArgumentParser:
             "sign test: how many questions show a given loss, or how small a loss a run can show."
         ),
     )
-    parser.add_argument(
+    shares = parser.add_mutually_exclusive_group(required=True)
+    shares.add_argument(
         "--differ",
         type=float,
-        required=True,
         metavar="PERCENT",
         help="share of questions the two versions answer differently, in percent (a pilot run measures it)",
+    )
+    shares.add_argument(
+        "--from",
+        dest="counts",
+        type=int,
+        nargs=3,
+        metavar=("LOST", "GAINED", "QUESTIONS"),
+        help="the counts of a finished run instead of --differ and --loss, so nothing is rounded",
     )
     parser.add_argument("--loss", type=float, metavar="POINTS", help="drop in accuracy to find, in points")
     parser.add_argument("--questions", type=int, metavar="N", help="number of questions in a run")
@@ -41,8 +50,23 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _take_counts(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Set the differ rate and the loss from the counts of a run, unrounded."""
+    lost, gained, asked = args.counts
+    if args.loss is not None:
+        parser.error("give --from or --loss, not both: --from sets the loss")
+    if min(lost, gained) < 0 or lost + gained > asked:
+        parser.error(f"--from needs LOST and GAINED from 0 up to QUESTIONS together, not {lost} {gained} {asked}")
+    if lost <= gained:
+        parser.error(f"--from needs more lost than gained questions, a loss to plan for, not {lost} and {gained}")
+    args.differ = PERCENT * (lost + gained) / asked
+    args.loss = PERCENT * (lost - gained) / asked
+
+
 def _check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Refuse impossible plans in the units the user typed, before any computing."""
+    if args.counts is not None:
+        _take_counts(parser, args)
     if args.loss is None and args.questions is None:
         parser.error("give --loss, --questions or both")
     if not 0 < args.differ <= PERCENT:
@@ -60,9 +84,22 @@ def _percent(share: float) -> str:
     return f"{PERCENT * share:.1f} %"
 
 
+def _described(args: argparse.Namespace) -> tuple[str, str | None]:
+    """How the plan names its inputs: counts as counts, percent and points as typed."""
+    if args.counts is not None:
+        lost, gained, asked = args.counts
+        return (
+            f"{lost + gained:,} of {asked:,} questions answered differently",
+            f"{args.loss:.1f} points ({lost - gained:,} of {asked:,} questions)",
+        )
+    loss = None if args.loss is None else f"{args.loss:g} points"
+    return f"{args.differ:g} % of questions answered differently", loss
+
+
 def _plan(args: argparse.Namespace) -> list[str]:
     differ = args.differ / PERCENT
-    setting = f"sign test below {args.level:g}, {args.differ:g} % of questions answered differently"
+    answered, loss_named = _described(args)
+    setting = f"sign test below {args.level:g}, {answered}"
     if args.loss is None:
         loss = detectable_loss(args.questions, differ, args.level, args.power)
         if loss is None:
@@ -81,7 +118,7 @@ def _plan(args: argparse.Namespace) -> list[str]:
     needed = questions_needed(differ, loss, args.level, args.power)
     lines = [
         f"Questions needed: {'more than ' + format(MOST_QUESTIONS, ',') if needed is None else format(needed, ',')}",
-        f"  for a chance of {_percent(args.power)} to see a loss of {args.loss:g} points",
+        f"  for a chance of {_percent(args.power)} to see a loss of {loss_named}",
         f"  ({setting}).",
     ]
     if args.questions is not None:

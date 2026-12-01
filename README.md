@@ -4,9 +4,9 @@ How many questions does an eval need before it can see that a new version of a m
 for example, answers worse than the old one?
 
 It depends on two numbers: the loss to be found, and the share of questions the two versions answer
-differently. With 8.2 % of questions answered differently and a loss of 3.2 points, a run needs
-663 questions to see the loss with a chance of 80 %. A run of 200 questions sees it with a chance
-of 27.1 %.
+differently. With 85 of 1,034 questions answered differently (8.2 %) and a loss of 3.2 points, a
+run needs 668 questions to see the loss with a chance of 80 %. A run of 200 questions sees it with
+a chance of 26.9 %.
 
 These are the numbers of a real comparison. In
 [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression), Qwen2.5-Coder-1.5B-Instruct
@@ -19,7 +19,19 @@ that was the likely outcome, not bad luck.
 
 Python 3.12 or newer, nothing to install: clone the repository and run it from its folder.
 
-How many questions a loss needs, and the chance of a run of a given size:
+How many questions a loss needs, and the chance of a run of a given size. `--from` takes the counts
+of a finished run, questions lost, questions gained and questions asked, so nothing is rounded:
+
+```
+$ python -m howmany --from 59 26 1034 --questions 200
+Questions needed: 668
+  for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
+  (sign test below 0.05, 85 of 1,034 questions answered differently).
+At 200 questions the chance is 26.9 %.
+```
+
+Before a run there are no counts yet, so `--differ` and `--loss` take a share in percent and a loss
+in points. Rounded to one decimal, the same run gives a slightly different plan:
 
 ```
 $ python -m howmany --differ 8.2 --loss 3.2 --questions 200
@@ -75,8 +87,10 @@ exact integers. The search for a sample size
 doubles the run until the power reaches the target, then bisects.
 
 The tests check the power against a sum over every possible outcome for runs of up to 47 questions
-(within 1e-12), the counts against a direct scan with the sign test, and the thresholds and
-p-values against the ones sql-under-compression publishes. Every example in this README is a test:
+(within 1e-12), the counts against a direct scan with the sign test, the thresholds and p-values
+against the ones sql-under-compression publishes, and the power against the table in
+[my article on that run](https://huggingface.co/blog/ZuhalSicim/4-bit-loss-200-questions-could-not-see).
+Every example in this README is a test:
 it is run and its output compared with the lines shown here.
 
 ## Limits
@@ -118,5 +132,5 @@ The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 ## Files
 
 - `howmany/power.py`: the sign test, its power, the sample size and the smallest loss a run sees
-- `howmany/__main__.py`: the command line
+- `howmany/__main__.py`: the command line (`--differ` and `--loss`, or `--from` with a run's counts)
 - `tests/`: the checks above

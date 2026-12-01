@@ -23,8 +23,8 @@ two accuracies plus a correlation, which nobody has at hand before a run.
 ### Exact, not the normal approximation
 
 The normal approximation for paired proportions, n = ((z(0.975) + z(0.8)) x sigma / loss)^2 with
-sigma^2 = differ rate - loss^2, gives 621 questions for the first README example (8.2 % differing,
-a loss of 3.2 points); the exact computation gives 663, 7 % more. With few differing questions,
+sigma^2 = differ rate - loss^2, gives 626 questions for the first README example (85 of 1,034
+questions differing, a loss of 33 of them); the exact computation gives 668, 7 % more. With few differing questions,
 the regime a plan for a small eval is in, the approximation is too hopeful. The exact sum takes
 milliseconds for realistic plans. Rejected: the approximation, and simulation, which would make
 every answer carry its own noise.
@@ -122,6 +122,17 @@ those; the functions take parts of one, as the formulas do. Impossible plans (a 
 the differ rate, a level of 1) end with a usage error in the units typed, before any computing.
 The smallest loss is rounded up: at 800 questions and 8.2 % differing it is 2.912 points, and
 rounding to 2.9 would print a loss that is seen with a chance below 80 %.
+
+### Counts from a run: `--from`
+
+A finished run ends with counts: questions lost, questions gained, questions asked. Typed as
+percent and points with one decimal, the counts of sql-under-compression (59, 26, 1,034) become
+8.2 % and 3.2 points, and the plan moves from 668 questions and 26.9 % at 200 questions to 663 and
+27.1 %. The first published README showed the rounded plan, while my article on the same run gives
+27 % from the counts. `--from LOST GAINED QUESTIONS` sets both inputs from the counts, and the plan
+names them as counts. It cannot be combined with `--differ` or `--loss`, so a plan has one source.
+Rejected: more decimals for `--differ` and `--loss` (8.22 and 3.19 still give 669 questions), and a
+fraction syntax such as `--differ 85/1034`, which would need its own parser.
 
 ### Development tools pinned, no lockfile
 

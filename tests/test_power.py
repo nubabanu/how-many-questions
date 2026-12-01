@@ -105,6 +105,13 @@ def test_200_questions_had_a_poor_chance_to_see_the_loss_and_1034_a_good_one() -
     assert power(1034, DIFFER, LOSS) == pytest.approx(0.9427, abs=5e-5)
 
 
+def test_the_power_gives_the_table_in_the_article_on_the_same_run() -> None:
+    # huggingface.co/blog/ZuhalSicim/4-bit-loss-200-questions-could-not-see, "runs that show the loss"
+    table = {100: 11, 200: 27, 400: 54, 600: 75, 800: 87, 1034: 94}
+    assert {questions: round(100 * power(questions, DIFFER, LOSS)) for questions in table} == table
+    assert questions_needed(DIFFER, LOSS) == 668
+
+
 @pytest.mark.parametrize(
     ("differ", "loss"), [(DIFFER, LOSS), (0.07, 0.02), (0.3, 0.05), (0.02, 0.01), (0.5, 0.1), (0.75, 0.2)]
 )
