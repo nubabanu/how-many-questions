@@ -1,8 +1,16 @@
 # how-many-questions
 
+[![PyPI](https://img.shields.io/pypi/v/how-many-questions.svg)](https://pypi.org/project/how-many-questions/)
+[![Python 3.12+](https://img.shields.io/pypi/pyversions/how-many-questions.svg)](https://pypi.org/project/how-many-questions/)
+[![ci](https://github.com/zuhalsicim/how-many-questions/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/how-many-questions/actions/workflows/ci.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24711636.svg)](https://doi.org/10.5281/zenodo.24711636)
 
-**Project page & proof:** [zuhalsicimkaradavut.com/projects/how-many-questions](https://zuhalsicimkaradavut.com/projects/how-many-questions/) · **Paired benchmark:** [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
+**PyPI:** [pypi.org/project/how-many-questions](https://pypi.org/project/how-many-questions/) · **Project page & proof:** [zuhalsicimkaradavut.com/projects/how-many-questions](https://zuhalsicimkaradavut.com/projects/how-many-questions/) · **Paired benchmark:** [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
+
+```bash
+pip install how-many-questions
+how-many-questions --from 59 26 1034 --questions 200
+```
 
 How many questions does an eval need before it can see that a new version of a model, a 4-bit copy
 for example, answers worse than the old one?
