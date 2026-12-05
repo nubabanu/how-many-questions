@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Power and sample size of the exact sign test for two versions of a model on the same questions.
 
 Only questions the two versions answer differently enter the sign test: "lost" went from right to

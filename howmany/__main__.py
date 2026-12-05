@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Command line: how many questions a comparison needs, or how small a loss a run can show.
 
 python -m howmany --from 59 26 1034 --questions 200
