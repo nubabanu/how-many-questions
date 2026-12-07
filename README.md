@@ -80,7 +80,29 @@ Questions needed: 571
 
 `--level` sets the level the sign test must land below (default 0.05), `--power` the wanted chance
 (default 0.8). The same functions are in `howmany/power.py`: `power`, `questions_needed`,
-`detectable_loss`, `sign_test` and `lost_needed`.
+`detectable_loss`, `sign_test` and `lost_needed`. `cluster_design_effect` turns a database cluster
+size into a design effect.
+
+Questions that share a database tend to fail together, so the independent plan is too small for
+them. `--cluster-size` is how many questions share one database and fail together. That size is
+the design effect: twenty questions that fail together count as one, and the plan grows from 668
+to 13,360. `--design-effect` sets the multiplier when the dependence is weaker. Leaving both off
+keeps the independent plan, 668 questions and a chance of 26.9 % at 200.
+
+```
+$ python -m howmany --from 59 26 1034 --cluster-size 20
+Questions needed: 13,360
+  for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
+  (sign test below 0.05, 85 of 1,034 questions answered differently, cluster size 20).
+```
+
+```
+$ python -m howmany --from 59 26 1034 --design-effect 2 --questions 200
+Questions needed: 1,336
+  for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
+  (sign test below 0.05, 85 of 1,034 questions answered differently, design effect 2).
+At 200 questions the chance is 10.6 %.
+```
 
 ## How it works
 
@@ -98,6 +120,10 @@ than 1e-18; for each number, the fewest lost questions that reach the level are 
 exact integers. The search for a sample size
 doubles the run until the power reaches the target, then bisects.
 
+A design effect above 1, or a cluster size that sets one, runs that sum at the greatest whole
+number of questions not above n / design effect. The search then returns a larger count. The
+default design effect is 1, which uses n itself, so 668 and 26.9 % stay put.
+
 The tests check the power against a sum over every possible outcome for runs of up to 47 questions
 (within 1e-12), the counts against a direct scan with the sign test, the thresholds and p-values
 against the ones sql-under-compression publishes, and the power against the table in
@@ -112,11 +138,15 @@ it is run and its output compared with the lines shown here.
   largest one a release may lose.
 - **The differ rate of a pilot is itself uncertain.** A higher differ rate needs more questions for
   the same loss, so the safe choice is the upper end of the pilot's interval.
-- **Questions are taken as independent.** Spider's questions share 20 databases, and questions on
-  the same database tend to fail together. Then the real noise is larger than the sign test assumes
-  and a plan from this tool is too small. Evan Miller's
-  [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) shows how to account for such
-  clusters.
+- **The default plan takes questions as independent.** Spider's questions share 20 databases, and
+  questions on the same database tend to fail together. Then the real noise is larger than the
+  sign test assumes, and the independent plan, 668 questions and 26.9 % at 200, is too small.
+  `--cluster-size` or `--design-effect` raises that count: the power at n questions is the
+  independent power at floor(n / design effect), and a cluster size is the design effect when
+  those questions fail together. That is Kish's design effect, the variance ratio in Evan Miller's
+  [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640). A clustered sign test would need
+  each database's own lost and gained counts, which a plan does not have, so the adjustment is
+  this effective number of questions.
 - **Only a loss counts.** The test is two-sided, as in release-gate, but the power counts only the
   runs that show more lost than gained questions.
 - **From 80 % of questions differing, the power can drop a little with one more question.** Then
@@ -143,7 +173,7 @@ The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
 ## Files
 
-- `howmany/power.py`: the sign test, its power, the sample size and the smallest loss a run sees
-- `howmany/__main__.py`: the command line (`--differ` and `--loss`, or `--from` with a run's counts)
+- `howmany/power.py`: the sign test, its power, the sample size, the smallest loss, and a cluster adjustment
+- `howmany/__main__.py`: the command line (`--differ` and `--loss`, or `--from`, plus `--design-effect` or `--cluster-size`)
 - `tests/`: the checks above
 - `CITATION.cff`: how to cite the tool ("Cite this repository" on GitHub; Zenodo reads it for a DOI)

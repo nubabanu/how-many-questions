@@ -14,6 +14,11 @@ differ rate, and each differing question is a lost one with chance
 lands below the level with more lost than gained questions. Everything uses only the standard
 library and is exact apart from float rounding. The rounding comes mostly from the logarithm of
 the largest binomial term and stays below 1e-9 up to MOST_QUESTIONS.
+
+Questions that share a database and fail together are worth fewer independent questions. An
+optional design effect scales the run down to floor(n / design effect) before the sum, which
+raises the sample size that reaches a target. The default design effect is 1, so the plan stays
+the independent one. `cluster_design_effect` is that factor when a whole cluster fails together.
 """
 
 import functools
@@ -68,13 +73,37 @@ def lost_needed(differing: int, level: float) -> int | None:
     return _counts_for(level).lost_needed(differing)
 
 
-def power(questions: int, differ_rate: float, loss: float, level: float = LEVEL) -> float:
-    """Return the chance that a run of `questions` shows the loss with the sign test below `level`."""
+def power(
+    questions: int,
+    differ_rate: float,
+    loss: float,
+    level: float = LEVEL,
+    *,
+    design_effect: float = 1.0,
+) -> float:
+    """Return the chance that a run of `questions` shows the loss with the sign test below `level`.
+
+    A design effect above 1 uses floor(questions / design effect) independent questions, the most a
+    clustered run is worth when its variance is that many times larger. Fewer than one independent
+    question has chance 0. The default of 1 is the independent plan.
+    """
     _check_questions(questions)
-    return _Plan(differ_rate, loss, level).power(questions)
+    _check_design_effect(design_effect)
+    plan = _Plan(differ_rate, loss, level)
+    questions = _independent_questions(questions, design_effect)
+    if questions < 1:
+        return 0.0
+    return plan.power(questions)
 
 
-def questions_needed(differ_rate: float, loss: float, level: float = LEVEL, target: float = POWER) -> int | None:
+def questions_needed(
+    differ_rate: float,
+    loss: float,
+    level: float = LEVEL,
+    target: float = POWER,
+    *,
+    design_effect: float = 1.0,
+) -> int | None:
     """Return the number of questions at which the power reaches `target` and one fewer does not.
 
     None means that MOST_QUESTIONS are not enough. The search doubles the size until the power
@@ -82,32 +111,54 @@ def questions_needed(differ_rate: float, loss: float, level: float = LEVEL, targ
     the number of questions, which it did in every check with fewer than 80 % of the questions
     differing. From 80 % on, the differing count is almost fixed, the power can drop a little from
     one size to the next, and a smaller run may reach the target as well.
+
+    A design effect above 1 measures that power at floor(n / design effect) questions, so the size
+    that reaches the target is larger. The default of 1 is the independent plan.
+    `cluster_design_effect` supplies the design effect when that many questions fail together.
     """
     _check_target(target)
+    _check_design_effect(design_effect)
     plan = _Plan(differ_rate, loss, level)
     too_few, enough = 0, 1
-    while plan.power(enough) < target:
+    while _power_at(plan, enough, design_effect) < target:
         if enough == MOST_QUESTIONS:
             return None
         too_few, enough = enough, min(2 * enough, MOST_QUESTIONS)
     while enough - too_few > 1:
         middle = (too_few + enough) // 2
-        if plan.power(middle) >= target:
+        if _power_at(plan, middle, design_effect) >= target:
             enough = middle
         else:
             too_few = middle
     return enough
 
 
-def detectable_loss(questions: int, differ_rate: float, level: float = LEVEL, target: float = POWER) -> float | None:
+def detectable_loss(
+    questions: int,
+    differ_rate: float,
+    level: float = LEVEL,
+    target: float = POWER,
+    *,
+    design_effect: float = 1.0,
+) -> float | None:
     """Return the smallest loss that a run of `questions` shows with chance `target`.
 
     None means that even losing every differing question is not enough. 0 means that no loss is
     needed, which happens only for a target at or below half the level. The power grows with the
     loss, so bisection finds everything in between.
+
+    A design effect above 1 answers for floor(questions / design effect) independent questions, so
+    the smallest loss is larger. The default of 1 is the independent run. Fewer than one
+    independent question returns None.
     """
     _check_questions(questions)
     _check_target(target)
+    _check_design_effect(design_effect)
+    questions = _independent_questions(questions, design_effect)
+    if questions < 1:
+        _check_rate(differ_rate)
+        _check_level(level)
+        return None
     if _Plan(differ_rate, differ_rate, level).power(questions) < target:
         return None
     if _Plan(differ_rate, 0.0, level).power(questions) >= target:
@@ -122,12 +173,24 @@ def detectable_loss(questions: int, differ_rate: float, level: float = LEVEL, ta
     return enough
 
 
+def cluster_design_effect(cluster_size: int) -> float:
+    """Return the design effect when `cluster_size` questions share a database and fail together.
+
+    Kish's design effect is 1 + (cluster size - 1) times the correlation inside the cluster.
+    Failing together is a correlation of 1, so the design effect equals the cluster size and each
+    database counts as one independent question. A weaker dependence is a design effect between 1
+    and this number; pass that number to `power`, `questions_needed` and `detectable_loss`.
+    """
+    if cluster_size < 1:
+        raise ValueError(f"a database cluster must hold at least 1 question, not {cluster_size}")
+    return float(cluster_size)
+
+
 class _Plan:
     """One differ rate, loss and level; remembers the chance of a shown loss per differing count."""
 
     def __init__(self, differ_rate: float, loss: float, level: float) -> None:
-        if not 0 < differ_rate <= 1:
-            raise ValueError(f"the differ rate must be above 0 and at most 1, not {differ_rate}")
+        _check_rate(differ_rate)
         if not 0 <= loss <= differ_rate:
             raise ValueError(
                 f"the loss must be between 0 and the differ rate {differ_rate}, not {loss}: "
@@ -194,14 +257,42 @@ def _counts_for(level: float) -> _LostNeeded:
     return _LostNeeded(level)
 
 
+def _independent_questions(questions: int, design_effect: float) -> int:
+    """Return the independent questions a run is worth.
+
+    A design effect of 1 leaves the run unchanged. Above 1, only the whole questions in
+    n / design effect count, so a clustered run is never treated as more informative than that.
+    """
+    if design_effect == 1.0:
+        return questions
+    return math.floor(questions / design_effect)
+
+
+def _power_at(plan: _Plan, questions: int, design_effect: float) -> float:
+    questions = _independent_questions(questions, design_effect)
+    if questions < 1:
+        return 0.0
+    return plan.power(questions)
+
+
 def _check_questions(questions: int) -> None:
     if not 1 <= questions <= MOST_QUESTIONS:
         raise ValueError(f"a run must have between 1 and {MOST_QUESTIONS:,} questions, not {questions:,}")
 
 
+def _check_rate(differ_rate: float) -> None:
+    if not 0 < differ_rate <= 1:
+        raise ValueError(f"the differ rate must be above 0 and at most 1, not {differ_rate}")
+
+
 def _check_level(level: float) -> None:
     if not 0 < level < 1:
         raise ValueError(f"the level must be above 0 and below 1, not {level}")
+
+
+def _check_design_effect(design_effect: float) -> None:
+    if not math.isfinite(design_effect) or design_effect < 1:
+        raise ValueError(f"the design effect must be at least 1, not {design_effect}")
 
 
 def _check_target(target: float) -> None:

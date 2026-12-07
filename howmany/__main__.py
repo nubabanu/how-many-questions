@@ -6,13 +6,23 @@
 python -m howmany --from 59 26 1034 --questions 200
 python -m howmany --differ 8.2 --loss 3.2 --questions 200
 python -m howmany --differ 8.2 --questions 1034
+python -m howmany --from 59 26 1034 --cluster-size 20
+python -m howmany --from 59 26 1034 --design-effect 2 --questions 200
 """
 
 import argparse
 import math
 import sys
 
-from howmany.power import LEVEL, MOST_QUESTIONS, POWER, detectable_loss, power, questions_needed
+from howmany.power import (
+    LEVEL,
+    MOST_QUESTIONS,
+    POWER,
+    cluster_design_effect,
+    detectable_loss,
+    power,
+    questions_needed,
+)
 
 # The command line takes and prints shares in percent and losses in points; the functions take
 # parts of one.
@@ -50,6 +60,18 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--power", type=float, default=POWER, help=f"wanted chance of seeing the loss (default {POWER:g})"
     )
+    parser.add_argument(
+        "--design-effect",
+        type=float,
+        default=None,
+        help="scale the question count by Kish's design effect (default 1, questions independent)",
+    )
+    parser.add_argument(
+        "--cluster-size",
+        type=int,
+        metavar="QUESTIONS",
+        help="questions that share one database and fail together; the design effect equals this size",
+    )
     return parser
 
 
@@ -81,6 +103,26 @@ def _check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     for name in ("level", "power"):
         if not 0 < getattr(args, name) < 1:
             parser.error(f"--{name} must be above 0 and below 1, not {getattr(args, name):g}")
+    _check_cluster(parser, args)
+
+
+def _check_cluster(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Refuse a design effect that would shrink the plan, and refuse setting both adjustments."""
+    if args.design_effect is not None and args.cluster_size is not None:
+        parser.error("give --design-effect or --cluster-size, not both")
+    if args.cluster_size is not None and args.cluster_size < 1:
+        parser.error(f"--cluster-size must hold at least 1 question, not {args.cluster_size}")
+    if args.design_effect is not None and (not math.isfinite(args.design_effect) or args.design_effect < 1):
+        parser.error(f"--design-effect must be at least 1, not {args.design_effect:g}")
+
+
+def _design_effect(args: argparse.Namespace) -> float:
+    """The multiplier for this plan. Unset means questions are independent."""
+    if args.cluster_size is not None:
+        return cluster_design_effect(args.cluster_size)
+    if args.design_effect is not None:
+        return float(args.design_effect)
+    return 1.0
 
 
 def _percent(share: float) -> str:
@@ -99,12 +141,22 @@ def _described(args: argparse.Namespace) -> tuple[str, str | None]:
     return f"{args.differ:g} % of questions answered differently", loss
 
 
+def _cluster_note(args: argparse.Namespace) -> str:
+    """Empty when the plan is independent, so the default lines stay as published."""
+    if args.cluster_size is not None and args.cluster_size > 1:
+        return f", cluster size {args.cluster_size}"
+    if args.design_effect is not None and args.design_effect != 1:
+        return f", design effect {args.design_effect:g}"
+    return ""
+
+
 def _plan(args: argparse.Namespace) -> list[str]:
     differ = args.differ / PERCENT
+    effect = _design_effect(args)
     answered, loss_named = _described(args)
-    setting = f"sign test below {args.level:g}, {answered}"
+    setting = f"sign test below {args.level:g}, {answered}{_cluster_note(args)}"
     if args.loss is None:
-        loss = detectable_loss(args.questions, differ, args.level, args.power)
+        loss = detectable_loss(args.questions, differ, args.level, args.power, design_effect=effect)
         if loss is None:
             return [
                 f"At {args.questions:,} questions no loss is seen with a chance of {_percent(args.power)},",
@@ -118,14 +170,14 @@ def _plan(args: argparse.Namespace) -> list[str]:
             f"  ({setting}).",
         ]
     loss = args.loss / PERCENT
-    needed = questions_needed(differ, loss, args.level, args.power)
+    needed = questions_needed(differ, loss, args.level, args.power, design_effect=effect)
     lines = [
         f"Questions needed: {'more than ' + format(MOST_QUESTIONS, ',') if needed is None else format(needed, ',')}",
         f"  for a chance of {_percent(args.power)} to see a loss of {loss_named}",
         f"  ({setting}).",
     ]
     if args.questions is not None:
-        chance = power(args.questions, differ, loss, args.level)
+        chance = power(args.questions, differ, loss, args.level, design_effect=effect)
         lines.append(f"At {args.questions:,} questions the chance is {_percent(chance)}.")
     return lines
 

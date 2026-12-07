@@ -101,6 +101,27 @@ power grows with the loss, so bisection is safe. A test checks that the power re
 the result and not one resolution step below it. When even no loss reaches the target, which only
 a target at or below half the level allows, the answer is 0 rather than the first bisection step.
 
+### Clustered questions: an optional design effect
+
+Spider's questions share about 20 databases, and questions on one database fail together, so the
+variance of a paired difference is larger than an independent sign test assumes. The independent
+plan is then too small. `design_effect` on `power`, `questions_needed` and `detectable_loss` runs
+the same exact sum at floor(n / design effect) questions, and the search returns a larger n.
+`cluster_design_effect(m)` is Kish's design effect when m questions fail together: the correlation
+inside the cluster is 1, so the design effect equals m. The command line takes `--design-effect`
+or `--cluster-size`. Neither is on unless asked.
+
+The default stays 1 so the published plan stays the independent one: 668 questions, and 26.9 % at
+200 questions, for 59 lost, 26 gained and 1,034 asked. A design effect below 1 is refused, because
+it would shrink that plan. Flooring keeps the exact sum and treats the clustered run as no more
+informative than the independent run of that size. Miller's sample-size formula plugs the clustered
+variance into the same plan; the ratio of the variances is this design effect.
+
+Rejected: turning the adjustment on by default, which would replace 668 and 26.9 %; a clustered
+sign test, which needs each database's lost and gained counts, and a plan does not have them; an
+intra-cluster correlation flag, because a measured dependence is already a design effect between 1
+and the cluster size.
+
 ### Defaults: level 0.05, power 80 %
 
 `LEVEL` and `POWER`. 0.05 is release-gate's level, so a plan and a later decision use the same
