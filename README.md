@@ -192,3 +192,7 @@ The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 - `howmany/__main__.py`: the command line (`--differ` and `--loss`, or `--from`, plus `--design-effect` or `--cluster-size`)
 - `tests/`: the checks above
 - `CITATION.cff`: how to cite the tool ("Cite this repository" on GitHub; Zenodo reads it for a DOI)
+
+## Current focus
+
+My recent work focuses on numerical reliability for scientific machine learning ([`sciml-precision-audit`](https://github.com/zuhalsicim/sciml-precision-audit)) and formal SQL verification in Lean 4 ([`sql-rewrite-scorecard`](https://github.com/zuhalsicim/sql-rewrite-scorecard)). Full write-ups are at [zuhalsicimkaradavut.com](https://zuhalsicimkaradavut.com).
