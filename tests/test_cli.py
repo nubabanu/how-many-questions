@@ -46,6 +46,24 @@ def test_the_smallest_loss_is_rounded_up_so_the_printed_loss_reaches_the_chance(
     assert "800 questions: 3.0 points" in capsys.readouterr().out
 
 
+def test_the_default_adjustment_prints_the_independent_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--from", "59", "26", "1034", "--questions", "200"]) == 0
+    independent = capsys.readouterr().out
+    assert main(["--from", "59", "26", "1034", "--questions", "200", "--design-effect", "1"]) == 0
+    assert capsys.readouterr().out == independent
+    assert independent.startswith("Questions needed: 668\n")
+    assert "At 200 questions the chance is 26.9 %." in independent
+
+
+def test_a_cluster_adjustment_prints_a_larger_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--from", "59", "26", "1034", "--cluster-size", "20"]) == 0
+    assert capsys.readouterr().out.startswith("Questions needed: 13,360\n")
+    assert main(["--from", "59", "26", "1034", "--design-effect", "2", "--questions", "200"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith("Questions needed: 1,336\n")
+    assert "At 200 questions the chance is 10.6 %." in printed
+
+
 def test_counts_give_the_same_plan_as_the_unrounded_shares(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--from", "59", "26", "1034"]) == 0
     assert capsys.readouterr().out.startswith("Questions needed: 668\n")
@@ -77,6 +95,13 @@ def test_a_run_too_small_for_any_loss_says_so(capsys: pytest.CaptureFixture[str]
         (["--from", "59", "26", "80"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
         (["--from", "26", "59", "1034"], "--from needs more lost than gained questions"),
         (["--from", "26", "26", "1034"], "--from needs more lost than gained questions"),
+        (["--differ", "8.2", "--loss", "3.2", "--design-effect", "0.5"], "--design-effect must be at least 1"),
+        (["--differ", "8.2", "--loss", "3.2", "--design-effect", "nan"], "--design-effect must be at least 1"),
+        (["--differ", "8.2", "--loss", "3.2", "--cluster-size", "0"], "--cluster-size must hold at least 1"),
+        (
+            ["--differ", "8.2", "--loss", "3.2", "--design-effect", "2", "--cluster-size", "4"],
+            "give --design-effect or --cluster-size, not both",
+        ),
     ],
 )
 def test_impossible_plans_end_with_a_usage_error(

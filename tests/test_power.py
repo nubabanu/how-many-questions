@@ -13,6 +13,7 @@ from howmany.power import (
     MOST_QUESTIONS,
     _at_least,
     _binomial,
+    cluster_design_effect,
     detectable_loss,
     lost_needed,
     power,
@@ -113,6 +114,75 @@ def test_the_power_gives_the_table_in_the_article_on_the_same_run() -> None:
     table = {100: 11, 200: 27, 400: 54, 600: 75, 800: 87, 1034: 94}
     assert {questions: round(100 * power(questions, DIFFER, LOSS)) for questions in table} == table
     assert questions_needed(DIFFER, LOSS) == 668
+
+
+def test_the_default_plan_stays_independent() -> None:
+    # 59 lost, 26 gained, 1,034 asked. A design effect of 1 is that same plan.
+    assert power(200, DIFFER, LOSS) == pytest.approx(0.2690, abs=5e-5)
+    assert questions_needed(DIFFER, LOSS) == 668
+    assert power(200, DIFFER, LOSS, design_effect=1) == power(200, DIFFER, LOSS)
+    assert questions_needed(DIFFER, LOSS, design_effect=1) == 668
+    assert questions_needed(DIFFER, LOSS, design_effect=cluster_design_effect(1)) == 668
+
+
+def test_a_cluster_adjustment_increases_the_question_count() -> None:
+    # Design effect 2: 200 questions carry the information of 100, and the 80 % plan doubles.
+    assert questions_needed(DIFFER, LOSS, design_effect=2) == 1_336
+    assert power(1_336, DIFFER, LOSS, design_effect=2) >= 0.8 > power(1_335, DIFFER, LOSS, design_effect=2)
+    assert power(200, DIFFER, LOSS, design_effect=2) == power(100, DIFFER, LOSS)
+    assert power(200, DIFFER, LOSS, design_effect=2) < power(200, DIFFER, LOSS)
+    # Twenty questions that share a database and fail together count as one.
+    assert cluster_design_effect(20) == 20.0
+    assert questions_needed(DIFFER, LOSS, design_effect=cluster_design_effect(20)) == 13_360
+    assert power(13_360, DIFFER, LOSS, design_effect=20) >= 0.8 > power(13_359, DIFFER, LOSS, design_effect=20)
+    assert power(200, DIFFER, LOSS, design_effect=20) == power(10, DIFFER, LOSS)
+    assert power(19, DIFFER, LOSS, design_effect=20) == 0.0
+    # floor(200 / 1.5) is 133, and the 80 % plan is the independent 668 scaled by 1.5.
+    assert power(200, DIFFER, LOSS, design_effect=1.5) == power(133, DIFFER, LOSS)
+    assert questions_needed(DIFFER, LOSS, design_effect=1.5) == 1_002
+    assert detectable_loss(400, DIFFER, design_effect=2) == detectable_loss(200, DIFFER)
+    assert detectable_loss(10, DIFFER, design_effect=20) is None
+    assert questions_needed(DIFFER, LOSS, design_effect=1_000) is None
+
+
+def test_decimal_design_effect_keeps_exact_whole_question_boundaries() -> None:
+    target = power(100, 0.5, 0.1)
+    assert power(110, 0.5, 0.1, design_effect=1.1) == target
+    assert power(109, 0.5, 0.1, design_effect=1.1) == power(99, 0.5, 0.1)
+    assert questions_needed(0.5, 0.1, target=target, design_effect=1.1) == 110
+
+
+def test_cluster_adjustment_does_not_reject_when_cap_lands_in_a_sawtooth_dip() -> None:
+    needed = questions_needed(1.0, 0.8, level=0.05, target=0.85, design_effect=7_000)
+    assert needed == 84_000
+    assert power(needed, 1.0, 0.8, level=0.05, design_effect=7_000) >= 0.85
+    assert power(needed - 1, 1.0, 0.8, level=0.05, design_effect=7_000) < 0.85
+
+    needed_95 = questions_needed(0.95, 0.73, level=0.05, target=0.8, design_effect=7_100)
+    assert needed_95 == 92_300
+    assert power(needed_95, 0.95, 0.73, level=0.05, design_effect=7_100) >= 0.8
+    assert power(needed_95 - 1, 0.95, 0.73, level=0.05, design_effect=7_100) < 0.8
+
+    needed_earlier = questions_needed(0.95, 0.285, level=0.5, target=0.46, design_effect=9_000)
+    assert needed_earlier == 63_000
+    assert power(needed_earlier, 0.95, 0.285, level=0.5, design_effect=9_000) >= 0.46
+    assert power(needed_earlier - 1, 0.95, 0.285, level=0.5, design_effect=9_000) < 0.46
+
+
+def test_a_cluster_adjustment_refuses_a_smaller_plan() -> None:
+    with pytest.raises(ValueError, match="design effect must be at least 1"):
+        power(10, 0.1, 0.01, design_effect=0.5)
+    with pytest.raises(ValueError, match="design effect must be at least 1"):
+        questions_needed(0.1, 0.01, design_effect=math.inf)
+    with pytest.raises(ValueError, match="design effect must be at least 1"):
+        detectable_loss(10, 0.1, design_effect=math.nan)
+    with pytest.raises(ValueError, match="database cluster must hold at least 1"):
+        cluster_design_effect(0)
+    # Wiping the sample out does not skip the checks an independent run would make.
+    with pytest.raises(ValueError, match="differ rate must be"):
+        power(10, 0.0, 0.0, design_effect=20)
+    with pytest.raises(ValueError, match="differ rate must be"):
+        detectable_loss(10, 0.0, design_effect=20)
 
 
 @pytest.mark.parametrize(
