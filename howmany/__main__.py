@@ -4,6 +4,7 @@
 """Command line: how many questions a comparison needs, or how small a loss a run can show.
 
 python -m howmany --from 59 26 1034 --questions 200
+python -m howmany --from 59 26 1034 --loss 2.6 --questions 200
 python -m howmany --differ 8.2 --loss 3.2 --questions 200
 python -m howmany --differ 8.2 --questions 1034
 python -m howmany --from 59 26 1034 --cluster-size 20
@@ -50,7 +51,10 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         nargs=3,
         metavar=("LOST", "GAINED", "QUESTIONS"),
-        help="the counts of a finished run instead of --differ and --loss, so nothing is rounded",
+        help=(
+            "the counts of a finished run (sets differ rate unrounded; pair with --loss to plan for a target loss "
+            "instead of the measured one)"
+        ),
     )
     parser.add_argument("--loss", type=float, metavar="POINTS", help="drop in accuracy to find, in points")
     parser.add_argument("--questions", type=int, metavar="N", help="number of questions in a run")
@@ -76,20 +80,21 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _take_counts(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Set the differ rate and the loss from the counts of a run, unrounded."""
+    """Set the differ rate from a run's counts, and the loss too when --loss is omitted."""
     lost, gained, asked = args.counts
-    if args.loss is not None:
-        parser.error("give --from or --loss, not both: --from sets the loss")
-    if min(lost, gained) < 0 or lost + gained > asked:
+    if asked <= 0 or min(lost, gained) < 0 or lost + gained > asked:
         parser.error(f"--from needs LOST and GAINED from 0 up to QUESTIONS together, not {lost} {gained} {asked}")
-    if lost <= gained:
-        parser.error(f"--from needs more lost than gained questions, a loss to plan for, not {lost} and {gained}")
+    if args.loss is None:
+        if lost <= gained:
+            parser.error(f"--from needs more lost than gained questions, a loss to plan for, not {lost} and {gained}")
+        args.loss = PERCENT * (lost - gained) / asked
+        args.loss_from_counts = True
     args.differ = PERCENT * (lost + gained) / asked
-    args.loss = PERCENT * (lost - gained) / asked
 
 
 def _check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Refuse impossible plans in the units the user typed, before any computing."""
+    args.loss_from_counts = False
     if args.counts is not None:
         _take_counts(parser, args)
     if args.loss is None and args.questions is None:
@@ -133,10 +138,10 @@ def _described(args: argparse.Namespace) -> tuple[str, str | None]:
     """How the plan names its inputs: counts as counts, percent and points as typed."""
     if args.counts is not None:
         lost, gained, asked = args.counts
-        return (
-            f"{lost + gained:,} of {asked:,} questions answered differently",
-            f"{args.loss:.1f} points ({lost - gained:,} of {asked:,} questions)",
-        )
+        answered = f"{lost + gained:,} of {asked:,} questions answered differently"
+        if args.loss_from_counts:
+            return answered, f"{args.loss:.1f} points ({lost - gained:,} of {asked:,} questions)"
+        return answered, f"{args.loss:g} points"
     loss = None if args.loss is None else f"{args.loss:g} points"
     return f"{args.differ:g} % of questions answered differently", loss
 
@@ -179,6 +184,11 @@ def _plan(args: argparse.Namespace) -> list[str]:
     if args.questions is not None:
         chance = power(args.questions, differ, loss, args.level, design_effect=effect)
         lines.append(f"At {args.questions:,} questions the chance is {_percent(chance)}.")
+    if args.loss_from_counts:
+        lines.append(
+            "Note: this plans for the measured loss of the same run, which tends to understate the sample size "
+            "needed; pass --loss with the smallest loss that would matter."
+        )
     return lines
 
 

@@ -32,7 +32,8 @@ that was the likely outcome, not bad luck.
 Python 3.12 or newer, nothing to install: clone the repository and run it from its folder.
 
 How many questions a loss needs, and the chance of a run of a given size. `--from` takes the counts
-of a finished run, questions lost, questions gained and questions asked, so nothing is rounded:
+of a finished run, questions lost, questions gained and questions asked, so nothing is rounded. Without
+`--loss`, it plans for the measured loss of that same run and prints a warning note:
 
 ```
 $ python -m howmany --from 59 26 1034 --questions 200
@@ -40,6 +41,18 @@ Questions needed: 668
   for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
   (sign test below 0.05, 85 of 1,034 questions answered differently).
 At 200 questions the chance is 26.9 %.
+Note: this plans for the measured loss of the same run, which tends to understate the sample size needed; pass --loss with the smallest loss that would matter.
+```
+
+To keep the unrounded differ rate from a finished run while planning for a smaller loss that would
+matter, pair `--from` with `--loss`:
+
+```
+$ python -m howmany --from 59 26 1034 --loss 2.6 --questions 200
+Questions needed: 1,010
+  for a chance of 80.0 % to see a loss of 2.6 points
+  (sign test below 0.05, 85 of 1,034 questions answered differently).
+At 200 questions the chance is 17.9 %.
 ```
 
 Before a run there are no counts yet, so `--differ` and `--loss` take a share in percent and a loss
@@ -94,6 +107,7 @@ $ python -m howmany --from 59 26 1034 --cluster-size 20
 Questions needed: 13,360
   for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
   (sign test below 0.05, 85 of 1,034 questions answered differently, cluster size 20).
+Note: this plans for the measured loss of the same run, which tends to understate the sample size needed; pass --loss with the smallest loss that would matter.
 ```
 
 ```
@@ -102,6 +116,7 @@ Questions needed: 1,336
   for a chance of 80.0 % to see a loss of 3.2 points (33 of 1,034 questions)
   (sign test below 0.05, 85 of 1,034 questions answered differently, design effect 2).
 At 200 questions the chance is 10.6 %.
+Note: this plans for the measured loss of the same run, which tends to understate the sample size needed; pass --loss with the smallest loss that would matter.
 ```
 
 ## How it works
@@ -135,7 +150,7 @@ it is run and its output compared with the lines shown here.
 
 - **The two inputs are assumptions.** Using the loss that a run has just measured to explain that
   same run's p-value is circular. Plan with the smallest loss that would matter, for example the
-  largest one a release may lose.
+  largest one a release may lose, by passing `--loss` (alone with `--differ`, or alongside `--from`).
 - **The differ rate of a pilot is itself uncertain.** A higher differ rate needs more questions for
   the same loss, so the safe choice is the upper end of the pilot's interval.
 - **The default plan takes questions as independent.** Spider's questions share 20 databases, and

@@ -66,9 +66,35 @@ def test_a_cluster_adjustment_prints_a_larger_plan(capsys: pytest.CaptureFixture
 
 def test_counts_give_the_same_plan_as_the_unrounded_shares(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--from", "59", "26", "1034"]) == 0
-    assert capsys.readouterr().out.startswith("Questions needed: 668\n")
+    from_out = capsys.readouterr().out
+    assert from_out.startswith("Questions needed: 668\n")
+    assert "Note: this plans for the measured loss of the same run" in from_out
+    assert "pass --loss with the smallest loss that would matter" in from_out
     assert main(["--differ", str(100 * 85 / 1034), "--loss", str(100 * 33 / 1034)]) == 0
-    assert capsys.readouterr().out.startswith("Questions needed: 668\n")
+    differ_out = capsys.readouterr().out
+    assert differ_out.startswith("Questions needed: 668\n")
+    assert "Note:" not in differ_out
+
+
+def test_from_with_explicit_loss_plans_for_target_loss_without_warning(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--from", "59", "26", "1034", "--loss", "2.6", "--questions", "200"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith("Questions needed: 1,010\n")
+    assert "to see a loss of 2.6 points\n" in printed
+    assert "85 of 1,034 questions answered differently" in printed
+    assert "33 of 1,034" not in printed
+    assert "At 200 questions the chance is 17.9 %." in printed
+    assert "Note:" not in printed
+
+    # Matches passing the unrounded differ rate explicitly.
+    assert main(["--differ", str(100 * 85 / 1034), "--loss", "2.6", "--questions", "200"]) == 0
+    assert capsys.readouterr().out.startswith("Questions needed: 1,010\n")
+
+    # Works even when the pilot run had no net loss, because --loss supplies the target.
+    assert main(["--from", "26", "26", "1034", "--loss", "2.6"]) == 0
+    pilot_out = capsys.readouterr().out
+    assert "52 of 1,034 questions answered differently" in pilot_out
+    assert "Note:" not in pilot_out
 
 
 def test_a_run_too_small_for_any_loss_says_so(capsys: pytest.CaptureFixture[str]) -> None:
@@ -90,7 +116,9 @@ def test_a_run_too_small_for_any_loss_says_so(capsys: pytest.CaptureFixture[str]
         (["--differ", "8.2", "--loss", "3", "--power", "1"], "--power must be above 0 and below 1"),
         (["--loss", "3"], "one of the arguments --differ --from is required"),
         (["--differ", "8.2", "--from", "59", "26", "1034"], "not allowed with argument --differ"),
-        (["--from", "59", "26", "1034", "--loss", "3"], "give --from or --loss, not both"),
+        (["--from", "59", "26", "1034", "--loss", "9"], "--loss must be above 0 and at most --differ"),
+        (["--from", "0", "0", "0", "--loss", "2"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
+        (["--from", "0", "0", "1034", "--loss", "2"], "--differ must be above 0 and at most 100"),
         (["--from", "59", "-1", "1034"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
         (["--from", "59", "26", "80"], "--from needs LOST and GAINED from 0 up to QUESTIONS together"),
         (["--from", "26", "59", "1034"], "--from needs more lost than gained questions"),
