@@ -30,6 +30,7 @@ from fractions import Fraction
 # see the loss four times in five.
 LEVEL = 0.05
 POWER = 0.8
+EXACT_SCAN_LIMIT = 500
 
 # A walk over binomial chances stops once everything it leaves out is certain to add up to less
 # than this.
@@ -126,10 +127,12 @@ def questions_needed(
     too_few, enough = 0, 1
     while plan.power(enough) < target:
         if enough == max_independent:
-            candidate = _plateau_candidate(plan, max_independent, too_few, target)
+            candidate = _plateau_candidate(plan, max_independent, target)
             if candidate is None:
                 return None
-            enough = candidate
+            if max_independent <= EXACT_SCAN_LIMIT:
+                return _questions_for_independent(candidate, design_effect)
+            too_few, enough = min(too_few, candidate - 1), candidate
             break
         too_few, enough = enough, min(2 * enough, max_independent)
     while enough - too_few > 1:
@@ -284,15 +287,17 @@ def _questions_for_independent(independent: int, design_effect: float) -> int:
     return math.ceil(independent * Fraction(str(design_effect)))
 
 
-def _plateau_candidate(plan: _Plan, max_independent: int, too_few: int, target: float) -> int | None:
-    """Search back over the final sawtooth plateaus when the cap lands in a non-monotonic dip."""
+def _plateau_candidate(plan: _Plan, max_independent: int, target: float) -> int | None:
+    """Search back over sawtooth peaks when the cap lands in a non-monotonic dip."""
+    if max_independent <= EXACT_SCAN_LIMIT:
+        return next((n for n in range(1, max_independent) if plan.power(n) >= target), None)
     needed = plan.counts.lost_needed(max_independent)
     if needed is None:
         return None
     gained = max_independent - needed
-    for candidate in range(max_independent - 1, too_few, -1):
+    for candidate in range(max_independent - 1, 0, -1):
         cand_needed = plan.counts.lost_needed(candidate)
-        if cand_needed is None or candidate - cand_needed < gained - 1:
+        if cand_needed is None or candidate - cand_needed < gained - 2:
             break
         if plan.power(candidate) >= target:
             return candidate

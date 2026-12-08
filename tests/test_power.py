@@ -163,6 +163,11 @@ def test_cluster_adjustment_does_not_reject_when_cap_lands_in_a_sawtooth_dip() -
     assert power(needed_95, 0.95, 0.73, level=0.05, design_effect=7_100) >= 0.8
     assert power(needed_95 - 1, 0.95, 0.73, level=0.05, design_effect=7_100) < 0.8
 
+    needed_earlier = questions_needed(0.95, 0.285, level=0.5, target=0.46, design_effect=9_000)
+    assert needed_earlier == 63_000
+    assert power(needed_earlier, 0.95, 0.285, level=0.5, design_effect=9_000) >= 0.46
+    assert power(needed_earlier - 1, 0.95, 0.285, level=0.5, design_effect=9_000) < 0.46
+
 
 def test_a_cluster_adjustment_refuses_a_smaller_plan() -> None:
     with pytest.raises(ValueError, match="design effect must be at least 1"):
