@@ -145,6 +145,25 @@ def test_a_cluster_adjustment_increases_the_question_count() -> None:
     assert questions_needed(DIFFER, LOSS, design_effect=1_000) is None
 
 
+def test_decimal_design_effect_keeps_exact_whole_question_boundaries() -> None:
+    target = power(100, 0.5, 0.1)
+    assert power(110, 0.5, 0.1, design_effect=1.1) == target
+    assert power(109, 0.5, 0.1, design_effect=1.1) == power(99, 0.5, 0.1)
+    assert questions_needed(0.5, 0.1, target=target, design_effect=1.1) == 110
+
+
+def test_cluster_adjustment_does_not_reject_when_cap_lands_in_a_sawtooth_dip() -> None:
+    needed = questions_needed(1.0, 0.8, level=0.05, target=0.85, design_effect=7_000)
+    assert needed == 84_000
+    assert power(needed, 1.0, 0.8, level=0.05, design_effect=7_000) >= 0.85
+    assert power(needed - 1, 1.0, 0.8, level=0.05, design_effect=7_000) < 0.85
+
+    needed_95 = questions_needed(0.95, 0.73, level=0.05, target=0.8, design_effect=7_100)
+    assert needed_95 == 92_300
+    assert power(needed_95, 0.95, 0.73, level=0.05, design_effect=7_100) >= 0.8
+    assert power(needed_95 - 1, 0.95, 0.73, level=0.05, design_effect=7_100) < 0.8
+
+
 def test_a_cluster_adjustment_refuses_a_smaller_plan() -> None:
     with pytest.raises(ValueError, match="design effect must be at least 1"):
         power(10, 0.1, 0.01, design_effect=0.5)

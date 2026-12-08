@@ -24,6 +24,7 @@ the independent one. `cluster_design_effect` is that factor when a whole cluster
 import functools
 import math
 from collections.abc import Iterator
+from fractions import Fraction
 
 # The usual defaults: the sign test must land below 0.05, as in release-gate, and a plan should
 # see the loss four times in five.
@@ -119,18 +120,25 @@ def questions_needed(
     _check_target(target)
     _check_design_effect(design_effect)
     plan = _Plan(differ_rate, loss, level)
+    max_independent = _independent_questions(MOST_QUESTIONS, design_effect)
+    if max_independent < 1:
+        return None
     too_few, enough = 0, 1
-    while _power_at(plan, enough, design_effect) < target:
-        if enough == MOST_QUESTIONS:
-            return None
-        too_few, enough = enough, min(2 * enough, MOST_QUESTIONS)
+    while plan.power(enough) < target:
+        if enough == max_independent:
+            candidate = _plateau_candidate(plan, max_independent, too_few, target)
+            if candidate is None:
+                return None
+            enough = candidate
+            break
+        too_few, enough = enough, min(2 * enough, max_independent)
     while enough - too_few > 1:
         middle = (too_few + enough) // 2
-        if _power_at(plan, middle, design_effect) >= target:
+        if plan.power(middle) >= target:
             enough = middle
         else:
             too_few = middle
-    return enough
+    return _questions_for_independent(enough, design_effect)
 
 
 def detectable_loss(
@@ -261,18 +269,34 @@ def _independent_questions(questions: int, design_effect: float) -> int:
     """Return the independent questions a run is worth.
 
     A design effect of 1 leaves the run unchanged. Above 1, only the whole questions in
-    n / design effect count, so a clustered run is never treated as more informative than that.
+    n / design effect count, computed from the exact decimal representation of `design_effect`
+    so binary float rounding (such as 110 / 1.1) does not drop a whole question.
     """
     if design_effect == 1.0:
         return questions
-    return math.floor(questions / design_effect)
+    return int(questions // Fraction(str(design_effect)))
 
 
-def _power_at(plan: _Plan, questions: int, design_effect: float) -> float:
-    questions = _independent_questions(questions, design_effect)
-    if questions < 1:
-        return 0.0
-    return plan.power(questions)
+def _questions_for_independent(independent: int, design_effect: float) -> int:
+    """Return the fewest raw questions worth at least `independent` independent questions."""
+    if design_effect == 1.0:
+        return independent
+    return math.ceil(independent * Fraction(str(design_effect)))
+
+
+def _plateau_candidate(plan: _Plan, max_independent: int, too_few: int, target: float) -> int | None:
+    """Search back over the final sawtooth plateaus when the cap lands in a non-monotonic dip."""
+    needed = plan.counts.lost_needed(max_independent)
+    if needed is None:
+        return None
+    gained = max_independent - needed
+    for candidate in range(max_independent - 1, too_few, -1):
+        cand_needed = plan.counts.lost_needed(candidate)
+        if cand_needed is None or candidate - cand_needed < gained - 1:
+            break
+        if plan.power(candidate) >= target:
+            return candidate
+    return None
 
 
 def _check_questions(questions: int) -> None:
